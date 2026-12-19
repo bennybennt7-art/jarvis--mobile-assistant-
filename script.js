@@ -4,7 +4,6 @@ const input=document.getElementById('msg');
 
 document.getElementById('send').onclick=()=>{
 
-};
 
 const t=input.value.trim();
 
@@ -33,3 +32,4 @@ d.className='msg '+who;
 d.innerText=text; chat.appendChild(d);
 
 chat.scrollTop=chat.scrollHeight;
+{
