@@ -3,7 +3,7 @@ const chat=document.getElementById('chat');
 const input=document.getElementById('msg');
 
 document.getElementById('send').onclick=()=>{
-
+sendmessage();
 };
 
 const t=input.value.trim();
