@@ -2,21 +2,33 @@ const chat = document.getElementById('chat');
 const input = document.getElementById('msg');
 const send = document.getElementById('send');
 
-const API_URL = 'https://solitary-dawn-4017.bennybennt7.workers.dev/';
+const API_URL =
+    'https://solitary-dawn-4017.bennybennt7.workers.dev/';
 
 let history = [];
+let isSending = false;
 
 async function sendMessage() {
     const message = input.value.trim();
 
-    if (!message || send.disabled) return;
+    // Prevent empty messages and duplicate requests
+    if (!message || isSending) return;
 
-    add('YOU: ' + message, 'user');
+    if (!chat || !input || !send) {
+        console.error('JARVIS: Required HTML elements not found.');
+        return;
+    }
+
+    addMessage('YOU: ' + message, 'user');
+
     input.value = '';
-
-    const loading = add('J.A.R.V.I.S: Thinking...', 'ai');
-
+    isSending = true;
     send.disabled = true;
+
+    const loading = addMessage(
+        'J.A.R.V.I.S: Processing your request...',
+        'ai'
+    );
 
     try {
         const response = await fetch(API_URL, {
@@ -30,29 +42,75 @@ async function sendMessage() {
             })
         });
 
+        let data;
+
+        try {
+            data = await response.json();
+        } catch {
+            throw new Error('Invalid response from AI server.');
+        }
+
         if (!response.ok) {
-            throw new Error('Server error: ' + response.status);
+            throw new Error(
+                data.error || `Server error: ${response.status}`
+            );
         }
 
-        const data = await response.json();
+        const reply =
+            data.reply ||
+            data.response?.reply ||
+            data.text;
 
-        const answer = data.reply || data.response || data.text;
-
-        if (!answer) {
-            throw new Error('AI returned an empty response.');
+        if (!reply || typeof reply !== 'string') {
+            throw new Error('J.A.R.V.I.S returned an empty response.');
         }
 
-        loading.innerText = 'J.A.R.V.I.S: ' + answer;
+        loading.textContent = 'J.A.R.V.I.S: ' + reply;
 
+        // Save conversation history
         history.push(
-            { role: 'user', parts: [{ text: message }] },
-            { role: 'model', parts: [{ text: answer }] }
+            {
+                role: 'user',
+                parts: [{ text: message }]
+            },
+            {
+                role: 'model',
+                parts: [{ text: reply }]
+            }
         );
 
     } catch (error) {
-        loading.innerText =
-            'J.A.R.V.I.S: Connection error. Please check the AI server.';
-
         console.error('JARVIS Error:', error);
 
-    } finally
+        loading.textContent =
+            'J.A.R.V.I.S: Connection Error - ' + error.message;
+
+    } finally {
+        isSending = false;
+        send.disabled = false;
+        input.focus();
+    }
+}
+
+function addMessage(text, type) {
+    const messageElement = document.createElement('div');
+
+    messageElement.className = 'msg ' + type;
+    messageElement.textContent = text;
+
+    chat.appendChild(messageElement);
+    chat.scrollTop = chat.scrollHeight;
+
+    return messageElement;
+}
+
+// SEND button
+send.addEventListener('click', sendMessage);
+
+// ENTER key
+input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+    }
+});
