@@ -2,31 +2,57 @@ const chat = document.getElementById('chat');
 const input = document.getElementById('msg');
 const send = document.getElementById('send');
 
-send.onclick = () => {
-    const t = input.value.trim();
+const API_URL = 'https://solitary-dawn-4017.bennybennt7.workers.dev/';
 
-    if (!t) return;
+let history = [];
 
-    add('YOU: ' + t, 'user');
+async function sendMessage() {
+    const message = input.value.trim();
 
+    if (!message || send.disabled) return;
+
+    add('YOU: ' + message, 'user');
     input.value = '';
 
-    const loading = add('J.A.R.V.I.S: Processing...', 'ai');
+    const loading = add('J.A.R.V.I.S: Thinking...', 'ai');
 
-    setTimeout(() => {
+    send.disabled = true;
+
+    try {
+        const response = await fetch(API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                message: message,
+                history: history
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error('Server error: ' + response.status);
+        }
+
+        const data = await response.json();
+
+        const answer = data.reply || data.response || data.text;
+
+        if (!answer) {
+            throw new Error('AI returned an empty response.');
+        }
+
+        loading.innerText = 'J.A.R.V.I.S: ' + answer;
+
+        history.push(
+            { role: 'user', parts: [{ text: message }] },
+            { role: 'model', parts: [{ text: answer }] }
+        );
+
+    } catch (error) {
         loading.innerText =
-            'J.A.R.V.I.S: Systems online. How may I assist you, Boss?';
-    }, 1000);
-};
+            'J.A.R.V.I.S: Connection error. Please check the AI server.';
 
-function add(text, who) {
-    const d = document.createElement('div');
+        console.error('JARVIS Error:', error);
 
-    d.className = 'msg ' + who;
-    d.innerText = text;
-
-    chat.appendChild(d);
-    chat.scrollTop = chat.scrollHeight;
-
-    return d;
-}
+    } finally
